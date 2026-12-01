@@ -42,7 +42,7 @@ public sealed class OllamaClient(IHttpClientFactory clients, MatchInferenceOptio
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception error) when (error is InferenceFailure or JsonException or InvalidOperationException)
+        catch (Exception error) when (error is InferenceFailure or JsonException or InvalidOperationException or HttpRequestException or IOException)
         { throw new InferenceFailure("inferenceUnavailable", "The selected local Ollama model or required preset is unavailable. Check the configured model and route."); }
     }
 
@@ -93,6 +93,12 @@ public sealed class OllamaClient(IHttpClientFactory clients, MatchInferenceOptio
             // Reasoning fields are never copied into application state or logs.
             return ConditionLabelContract.Validate(ContractJson.Text(message["content"]), sources);
         }
+        catch (Exception error) when (error is HttpRequestException or IOException)
+        {
+            token.ThrowIfCancellationRequested();
+            await CheckAvailability(token);
+            throw new InferenceFailure("inferenceError", "The local inference connection failed.");
+        }
         catch (Exception error) when (error is JsonException or InvalidOperationException)
         { throw new InferenceFailure("invalidResponse", "The provider returned an incomplete or invalid answer."); }
     }
@@ -111,7 +117,5 @@ public sealed class OllamaClient(IHttpClientFactory clients, MatchInferenceOptio
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         { throw new InferenceFailure("inferenceTimeout", "The configured inference request deadline was reached."); }
-        catch (Exception error) when (error is HttpRequestException or IOException)
-        { throw new InferenceFailure("inferenceError", "The local inference connection failed."); }
     }
 }

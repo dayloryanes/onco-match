@@ -57,8 +57,11 @@ renewal in a shared tab extends active work. Focus checks preserve the Dashboard
 stream. Heartbeats every 15 quiet seconds do not renew the login.
 
 Timeouts and invalid answers/evidence fail individual attempts while remaining
-pairs continue. Unavailable inference at first need and unexpected internal errors
-stop the operation. No failure becomes a fabricated clinical finding. A broken
+pairs continue. If the inference connection drops during an assessment, the backend
+checks availability again. If the service and model are available, only that attempt
+fails. If unavailable, the operation stops and the interrupted pair can be continued.
+Unavailable inference at first need and unexpected internal errors also stop the
+operation. No failure becomes a fabricated clinical finding. A broken
 stream is reconciled against saved state without automatic resubmission.
 After an operation stops, any Operator can choose Continue unfinished for pairs
 never completed or interrupted, or Retry failed for currently failed pairs. Each
