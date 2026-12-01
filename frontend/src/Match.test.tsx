@@ -40,6 +40,20 @@ test.each(['continue', 'retryFailed'])('Operator explicitly requests %s and can 
   expect(within(inspection).queryByText('Condition-label alignment undetermined')).not.toBeInTheDocument()
 })
 
+test('Reopening an unfinished batch shows a short label for an inference outage', async () => {
+  const pair = { patientId: 'P001', nctId: 'NCT00000001', state: 'unfinished', pairSummary: null,
+    latestAttempt: { status: 'interrupted', failureCode: null, failureExplanation: 'inferenceUnavailable' } }
+  const unfinished = { ...batch, status: 'unfinished', availableActions: ['continue'], pairs: [pair] }
+  server.use(
+    http.get('*/api/auth/me', () => HttpResponse.json({ username: 'operator', role: 'Operator' })),
+    http.get('*/api/match/batches', () => HttpResponse.json({ configurationError: null, batches: [unfinished] })),
+    http.get('*/api/match/batches/batch1', () => HttpResponse.json(unfinished)),
+  )
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'View batch 1' }))
+  expect(await screen.findByRole('cell', { name: 'Unfinished · Inference unavailable' })).toBeVisible()
+})
+
 test('Refresh updates a retained failed inspection after another session recovers it without closing history', async () => {
   let recovered = false
   const pair = () => ({ batchId: 'batch1', patientId: 'P01', nctId: 'NCT00000001', state: recovered ? 'completed' : 'failed',
