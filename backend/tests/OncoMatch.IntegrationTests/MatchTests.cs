@@ -356,6 +356,46 @@ public class MatchTests
         template_source = "harmony", thinking = new { values = new[] { "low", "medium", "high" } }
     }) };
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Dropped_inference_connection_stops_the_match_if_the_service_is_unavailable(bool offline)
+    {
+        await using var app = new TestApp();
+        var generations = 0;
+        var checks = 0;
+        app.Ollama.Respond = async (request, token) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/api/show")
+            {
+                checks++;
+                if (offline && generations >= 2) throw new HttpRequestException();
+                return Show();
+            }
+            generations++;
+            if (generations == 2 || (offline && generations > 2)) throw new HttpRequestException();
+            var answer = ValidAnswer(JsonNode.Parse(await request.Content!.ReadAsStringAsync(token))!);
+            return new(HttpStatusCode.OK) { Content = JsonContent.Create(new { done = true, done_reason = "stop", message = new { role = "assistant", content = answer } }) };
+        };
+        using var client = app.Browser();
+        await AuthTests.Login(client, "operator", "OperatorDemo1!");
+        StudyTests.Page(app, StudyTests.Record("NCT00000001"));
+        (await StudyTests.Import(client, StudyTests.Version(await StudyTests.State(client)))).EnsureSuccessStatusCode();
+        var batch = (await client.GetFromJsonAsync<JsonElement>("/api/match/batches")).GetProperty("batches")[0];
+        var path = $"/api/match/batches/{batch.GetProperty("batchId").GetString()}";
+        using var response = await AuthTests.PostWithToken(client, path + "/operations",
+            new { action = "start", expectedVersion = batch.GetProperty("version").GetString() });
+        var events = await response.Content.ReadAsStringAsync();
+        var saved = await client.GetFromJsonAsync<JsonElement>(path);
+        Assert.Contains(offline ? "operationStopped" : "operationFinished", events);
+        Assert.Contains(offline ? "inferenceUnavailable" : "inferenceError", events);
+        Assert.Equal(offline ? 0 : 1, saved.GetProperty("failedPairCount").GetInt32());
+        Assert.Equal(offline ? 1 : 9, saved.GetProperty("completedPairCount").GetInt32());
+        Assert.Equal(offline ? 9 : 0, saved.GetProperty("unfinishedPairCount").GetInt32());
+        Assert.Equal(offline ? 2 : 10, generations);
+        Assert.Equal(2, checks);
+    }
+
+    [Theory]
     [InlineData("invalidEvidence")]
     [InlineData("invalidResponse")]
     [InlineData("inferenceError")]
