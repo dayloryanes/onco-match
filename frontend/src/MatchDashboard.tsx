@@ -223,7 +223,8 @@ export default function MatchDashboard({ user, onExpired, imports, importVersion
       <p className="notice">{limits}</p>
       {selected?.batchId === batch.batchId && selected.pairs && <div className="table-scroll"><table><thead><tr><th>Patient</th><th>Study</th><th>Assessment</th><th>Details</th></tr></thead>
         <tbody>{selected.pairs.map(pair => <Fragment key={pairKey(pair)}><tr><th scope="row">{pair.patientId}</th><td>{pair.nctId}</td>
-          <td>{label(pair.pairSummary ?? pair.state)}{pair.latestAttempt?.failureExplanation && <> · {label(pair.latestAttempt.failureExplanation)}</>}</td>
+          <td>{label(pair.pairSummary ?? pair.state)}{pair.latestAttempt?.failureExplanation && <> · {pair.latestAttempt.failureExplanation === 'inferenceUnavailable'
+            ? 'Inference unavailable' : label(pair.latestAttempt.failureExplanation)}</>}</td>
           <td>{(pair.state === 'completed' || pair.latestAttempt) && <button id={`inspection-toggle-${pairKey(pair)}`} className="quiet-button" aria-expanded={expandedPair === pairKey(pair)} aria-controls={`inspection-${pairKey(pair)}`} onClick={() => openPair(pair)}>{expandedPair === pairKey(pair) ? 'Close details' : 'Inspect'} {pair.patientId} {pair.nctId}</button>}</td></tr>
           {expandedPair === pairKey(pair) && <tr className="assessment-row"><td colSpan={4}><div id={`inspection-${pairKey(pair)}`}>
             {inspectionError && <p role="alert" className="match-message inspection-message">{detail && 'Showing previously loaded details. '}{inspectionError}</p>}
